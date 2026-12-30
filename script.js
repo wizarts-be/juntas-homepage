@@ -12,6 +12,7 @@
       smal: [[-.04, .3], [.16, .04], [.34, .1], [.54, .2], [.74, .3], [.88, .2], [1.04, .08]],
     },
     usp: { breed: [[.5, -.03], [.5, .08], [.12, .08], [.12, .2], [.12, .33], [.88, .3], [.88, .44], [.88, .58], [.12, .56], [.12, .7], [.12, .84], [.5, .86], [.5, 1.03]] },
+    zorg: { breed: [[-.12, .7], [.02, .95], [.16, .2], [.3, .22], [.44, .24], [.5, .9], [.64, .8], [.78, .7], [.86, .02], [1.12, .3]] },
     baan: { breed: [[-.12, .3], [.08, .34], [.22, .02], [.42, .1], [.62, .18], [.8, .3], [1.12, .02]] },
   };
   const NS = 'http://www.w3.org/2000/svg';
@@ -39,7 +40,9 @@
           ? `path("${d}L${w + 40} ${h + 40}L-40 ${h + 40}Z")`
           : `path("${d}L${w + 40} ${h + 60}L${w + 40} -40Z")`;
         r.zet(plek);
+        r.naTeken?.();
       },
+      punt: t => lijn.getPointAtLength(t * lengte),
       get plek() { return plek; },
       /* welke t hoort bij een horizontale plaats (pad loopt altijd van links naar rechts) */
       bijX(x) {
@@ -115,25 +118,78 @@
 
   /* USP's: het vliegtuig daalt mee met de scroll, de foto volgt het punt in het midden van het scherm. */
   const punten = $$('.usp li'), puntfotos = $$('.usp-foto img');
+  let wijstUsp = false;
   const volgUsp = () => {
+    if (wijstUsp) return;
     const r = $('.usp ol').getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) return;
     const oog = innerHeight * .52;
-    if (!rustig.matches) routes.usp?.zet(Math.min(.97, Math.max(.03, (oog - r.top) / r.height)));
     let i = punten.findIndex(p => p.getBoundingClientRect().bottom > oog);
     if (i < 0) i = punten.length - 1;
+    kiesUsp(i);
+  };
+  const kiesUsp = i => {
     if (punten[i].classList.contains('aan')) return;
+    vliegUsp(i);
     const oud = puntfotos.find(f => f.classList.contains('aan'));
     puntfotos.forEach(f => f.classList.remove('vorig', 'aan'));
     oud?.classList.add('vorig'); puntfotos[i].classList.add('aan');
     punten.forEach((p, j) => p.classList.toggle('aan', i === j));
   };
-  routes.usp?.zet(.08);
+  /* het pad daalt altijd: zoek de t die bij de hoogte van het punt hoort */
+  const uspT = i => {
+    const v = routes.usp.svg.getBoundingClientRect(), p = $('h3', punten[i]).getBoundingClientRect(), y = p.top + p.height / 2 - v.top;
+    let a = 0, b = 1;
+    for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (routes.usp.punt(m).y < y) a = m; else b = m; }
+    return a;
+  };
+  let uspDoel = 0, uspVliegt = false, uspKant = 1;
+  const uspStap = () => {
+    const b = routes.usp, weg = uspDoel - b.plek;
+    if (Math.abs(weg) > .01) uspKant += (Math.sign(weg) - uspKant) * .2;
+    else uspKant += (Math.sign(uspKant) - uspKant) * .2;
+    b.zet(b.plek + weg * .11, false, uspKant);
+    if (Math.abs(weg) > .0008 || Math.abs(Math.abs(uspKant) - 1) > .02) requestAnimationFrame(uspStap); else uspVliegt = false;
+  };
+  const vliegUsp = i => {
+    if (smal.matches || !routes.usp) return;
+    uspDoel = uspT(i);
+    if (rustig.matches) return routes.usp.zet(uspDoel);
+    if (!uspVliegt) { uspVliegt = true; requestAnimationFrame(uspStap); }
+  };
+  if (routes.usp && !smal.matches) routes.usp.naTeken = () => { const i = punten.findIndex(p => p.classList.contains('aan')); uspDoel = uspT(i); if (!uspVliegt) routes.usp.zet(uspDoel); };
+  routes.usp?.naTeken?.();
+  punten.forEach((p, i) => {
+    p.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { wijstUsp = true; kiesUsp(i); } });
+    p.addEventListener('focusin', () => { wijstUsp = true; kiesUsp(i); });
+  });
+  $('.usp ol').addEventListener('pointerleave', () => { wijstUsp = false; });
+
+  /* Zorgeloos: het vliegtuig tekent de lijn langs de vijf haltes. */
+  const haltes = $$('.haltes li'), zorg = routes.zorg;
+  let halteT = [];
+  const zetHaltes = () => {
+    if (smal.matches) return;
+    const v = zorg.svg.getBoundingClientRect();
+    halteT = haltes.map(h => {
+      const b = h.getBoundingClientRect(), t = zorg.bijX(b.left - v.left + b.width / 2);
+      h.style.setProperty('--y', `${zorg.punt(t).y.toFixed(1)}px`);
+      return t;
+    });
+  };
+  const volgZorg = () => {
+    const v = $('.haltes').getBoundingClientRect();
+    const t = rustig.matches ? .985 : Math.min(.985, Math.max(.02, (innerHeight * .96 - v.top) / (innerHeight * .62)));
+    if (!smal.matches && zorg) zorg.zet(t, !rustig.matches);
+    haltes.forEach((h, i) => h.classList.toggle('aan', t >= (smal.matches ? (i + .5) / 5 : halteT[i])));
+  };
+  if (zorg) { zorg.naTeken = zetHaltes; zetHaltes(); volgZorg(); }
 
   let bezig = false;
   const volg = () => {
     bezig = false;
     volgUsp();
+    if (zorg && !rustig.matches) volgZorg();
     if (rustig.matches) return;
     if (hero && !vliegt) {
       const h = hero.svg.getBoundingClientRect();
@@ -169,19 +225,47 @@
   /* Getuigenissen: twee gewone scrollrijen die traag tegen elkaar in schuiven en meebewegen met de pagina.
      Ze staan stil bij aanwijzen, aanraken, focus of via de pauzeknop. */
   const stromen = $$('.stroom').map((el, i) => {
-    const s = { el, kant: i ? -1 : 1, plek: i ? 900 : 0, zien: false, vast: false, tot: 0 };
+    const s = { el, kant: i ? -1 : 1, plek: i ? 900 : 0, zien: false, vast: false, tot: 0, vaart: 0, sleep: false };
     el.scrollLeft = s.plek;
     new IntersectionObserver(([e]) => { s.zien = e.isIntersecting; }).observe(el);
     el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') s.vast = true; });
     el.addEventListener('pointerleave', () => { s.vast = false; });
     el.addEventListener('pointerdown', () => { s.tot = performance.now() + 8000; });
+    /* Slepen met de muis, met uitloop. Vingers gebruiken het gewone scrollen. */
+    let van = null, beginX = 0, laatst = 0, gesleept = false;
+    el.addEventListener('dragstart', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button) return;
+      van = e.clientX; beginX = el.scrollLeft; laatst = e.timeStamp; gesleept = false; s.vaart = 0;
+    });
+    el.addEventListener('pointermove', e => {
+      if (van === null) return;
+      if (!(e.buttons & 1)) return los();
+      if (!s.sleep) {
+        if (Math.abs(e.clientX - van) < 5) return;
+        s.sleep = gesleept = true; el.setPointerCapture(e.pointerId); el.classList.add('sleept');
+      }
+      const was = el.scrollLeft; el.scrollLeft = beginX - (e.clientX - van); s.plek = el.scrollLeft;
+      s.vaart = s.vaart * .6 + (el.scrollLeft - was) / Math.max(4, e.timeStamp - laatst) * .4; laatst = e.timeStamp;
+    });
+    const los = e => {
+      if (van === null) return;
+      van = null; s.sleep = false; el.classList.remove('sleept');
+      if (rustig.matches || (e && e.timeStamp - laatst > 90)) s.vaart = 0;
+      if (Math.abs(s.vaart) > .05) s.kant = Math.sign(s.vaart);
+    };
+    el.addEventListener('pointerup', los); el.addEventListener('pointercancel', los);
+    el.addEventListener('click', e => { if (gesleept) { e.preventDefault(); e.stopPropagation(); gesleept = false; } }, true);
     return s;
   });
   let vorigeY = scrollY, vorigeT = performance.now();
   const drijf = nu => {
     const dy = scrollY - vorigeY, dt = Math.min(50, nu - vorigeT); vorigeY = scrollY; vorigeT = nu;
-    if (!stil) stromen.forEach(s => {
-      if (!s.zien) return;
+    stromen.forEach(s => {
+      if (!s.zien || s.sleep) return;
+      if (Math.abs(s.vaart) > .02) { s.plek = s.el.scrollLeft + s.vaart * dt; s.el.scrollLeft = s.plek; s.vaart *= Math.pow(.925, dt / 16); return; }
+      s.vaart = 0;
+      if (stil) return;
       if (Math.abs(s.el.scrollLeft - s.plek) > 2) s.plek = s.el.scrollLeft;
       if (s.vast || nu < s.tot || s.el.contains(document.activeElement)) return;
       const eind = s.el.scrollWidth - s.el.clientWidth;
@@ -193,6 +277,7 @@
   };
   requestAnimationFrame(drijf);
   $$('.blader').forEach(k => k.addEventListener('click', () => stromen.forEach(s => {
+    s.vaart = 0;
     s.tot = performance.now() + 6000;
     s.el.scrollBy({ left: k.dataset.kant * Math.min(900, s.el.clientWidth * .8), behavior: rustig.matches ? 'auto' : 'smooth' });
   })));
