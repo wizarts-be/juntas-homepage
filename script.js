@@ -11,6 +11,7 @@
       breed: [[.36, -.04], [.02, .2], [.44, .36], [.25, .62], [.16, .78], [.07, .88], [.03, 1.06]],
       smal: [[-.04, .3], [.16, .04], [.34, .1], [.54, .2], [.74, .3], [.88, .2], [1.04, .08]],
     },
+    usp: { breed: [[.5, -.03], [.5, .08], [.12, .08], [.12, .2], [.12, .33], [.88, .3], [.88, .44], [.88, .58], [.12, .56], [.12, .7], [.12, .84], [.5, .86], [.5, 1.03]] },
     baan: { breed: [[-.12, .3], [.08, .34], [.22, .02], [.42, .1], [.62, .18], [.8, .3], [1.12, .02]] },
   };
   const NS = 'http://www.w3.org/2000/svg';
@@ -29,7 +30,8 @@
         const w = svg.clientWidth, h = svg.clientHeight;
         if (!w) return;
         const p = (smal.matches && PADEN[naam].smal || PADEN[naam].breed).map(([x, y]) => `${(x * w).toFixed(1)} ${(y * h).toFixed(1)}`);
-        const d = `M${p[0]}C${p[1]} ${p[2]} ${p[3]}C${p[4]} ${p[5]} ${p[6]}`;
+        let d = `M${p[0]}`;
+        for (let i = 1; i < p.length; i += 3) d += `C${p[i]} ${p[i + 1]} ${p[i + 2]}`;
         lijn.setAttribute('d', d);
         lijn.style.strokeWidth = smal.matches ? 11 : 16;
         lengte = lijn.getTotalLength();
@@ -111,9 +113,27 @@
   $('.baan ul').addEventListener('pointerleave', () => clearTimeout(wacht));
   addEventListener('scroll', () => { wijst = false; }, { passive: true });
 
+  /* USP's: het vliegtuig daalt mee met de scroll, de foto volgt het punt in het midden van het scherm. */
+  const punten = $$('.usp li'), puntfotos = $$('.usp-foto img');
+  const volgUsp = () => {
+    const r = $('.usp ol').getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const oog = innerHeight * .52;
+    if (!rustig.matches) routes.usp?.zet(Math.min(.97, Math.max(.03, (oog - r.top) / r.height)));
+    let i = punten.findIndex(p => p.getBoundingClientRect().bottom > oog);
+    if (i < 0) i = punten.length - 1;
+    if (punten[i].classList.contains('aan')) return;
+    const oud = puntfotos.find(f => f.classList.contains('aan'));
+    puntfotos.forEach(f => f.classList.remove('vorig', 'aan'));
+    oud?.classList.add('vorig'); puntfotos[i].classList.add('aan');
+    punten.forEach((p, j) => p.classList.toggle('aan', i === j));
+  };
+  routes.usp?.zet(.08);
+
   let bezig = false;
   const volg = () => {
     bezig = false;
+    volgUsp();
     if (rustig.matches) return;
     if (hero && !vliegt) {
       const h = hero.svg.getBoundingClientRect();
@@ -145,6 +165,37 @@
   pauzes.forEach(k => { k.hidden = false; k.addEventListener('click', () => { stil = !stil; toon(); films.forEach(speel); }); });
   toon();
   if (smal.matches) $('.online').open = false;
+
+  /* Getuigenissen: twee gewone scrollrijen die traag tegen elkaar in schuiven en meebewegen met de pagina.
+     Ze staan stil bij aanwijzen, aanraken, focus of via de pauzeknop. */
+  const stromen = $$('.stroom').map((el, i) => {
+    const s = { el, kant: i ? -1 : 1, plek: i ? 900 : 0, zien: false, vast: false, tot: 0 };
+    el.scrollLeft = s.plek;
+    new IntersectionObserver(([e]) => { s.zien = e.isIntersecting; }).observe(el);
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') s.vast = true; });
+    el.addEventListener('pointerleave', () => { s.vast = false; });
+    el.addEventListener('pointerdown', () => { s.tot = performance.now() + 8000; });
+    return s;
+  });
+  let vorigeY = scrollY, vorigeT = performance.now();
+  const drijf = nu => {
+    const dy = scrollY - vorigeY, dt = Math.min(50, nu - vorigeT); vorigeY = scrollY; vorigeT = nu;
+    if (!stil) stromen.forEach(s => {
+      if (!s.zien) return;
+      if (Math.abs(s.el.scrollLeft - s.plek) > 2) s.plek = s.el.scrollLeft;
+      if (s.vast || nu < s.tot || s.el.contains(document.activeElement)) return;
+      const eind = s.el.scrollWidth - s.el.clientWidth;
+      s.plek += s.kant * (dt * .022 + Math.max(-60, Math.min(60, dy)) * .3);
+      if (s.plek >= eind) { s.plek = eind; s.kant = -1; } else if (s.plek <= 0) { s.plek = 0; s.kant = 1; }
+      s.el.scrollLeft = s.plek;
+    });
+    requestAnimationFrame(drijf);
+  };
+  requestAnimationFrame(drijf);
+  $$('.blader').forEach(k => k.addEventListener('click', () => stromen.forEach(s => {
+    s.tot = performance.now() + 6000;
+    s.el.scrollBy({ left: k.dataset.kant * Math.min(900, s.el.clientWidth * .8), behavior: rustig.matches ? 'auto' : 'smooth' });
+  })));
 
   /* Vertrekken: de foto volgt de reis die je aanwijst. */
   const reizen = $$('.reis'), fotos = $$('.kijk img');
