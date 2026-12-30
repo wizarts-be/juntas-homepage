@@ -198,13 +198,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .deel b{display:block;font:700 clamp(1.6rem,2.9vw,2.4rem)/1.1 var(--kop);white-space:nowrap;transform:scale(.48);transform-origin:0 100%;transition:transform .65s var(--uit)}
 .aan .deel b{transform:none}
 .deel small{display:block;font:400 .86rem/1.5 var(--tekst)}
-.direct{margin-top:40px;display:grid}
-.land-groep{grid-area:1/1;visibility:hidden;opacity:0;transition:opacity .15s,visibility 0s .15s}
-.land-groep.aan{visibility:visible;opacity:1;transition:opacity .4s .12s,visibility 0s}
-.land-groep h3{font-size:1.6rem}
-.land-groep ul{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:clamp(10px,1.4vw,22px);margin-top:14px}
-.land-groep li a{display:flex;align-items:center;min-height:56px;border-top:1.5px solid #d9e3e4;color:var(--petrol);text-decoration:none;font:600 1.12rem/1.2 var(--kop);transition:border-color .2s,color .2s}
-.land-groep li a:hover{color:var(--bruin-tekst);border-color:var(--bruin)}
+.deel svg{position:absolute;z-index:1;right:16px;bottom:18px;width:52px;height:52px;padding:16px 15px;border-radius:50%;background:var(--turquoise);color:var(--petrol-diep);opacity:0;transform:translateX(-10px);transition:opacity .15s,transform .15s}
+.aan .deel svg{opacity:1;transform:none;transition:opacity .35s .25s,transform .5s .25s var(--uit)}
+.aan .deel:hover svg{background:#73e6dc}
 
 /* zorgeloos */
 .zorg{background:var(--petrol);color:var(--wit)}
@@ -322,7 +318,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .alleen-mobiel{display:none}
 
 @media (min-width:801px) and (max-width:1180px){
-  .land-groep ul{grid-template-columns:repeat(4,minmax(0,1fr))}.deel b{white-space:normal;transform:none;font-size:1.1rem}.aan .deel b{font-size:1.7rem;white-space:nowrap}
+  .deel b{white-space:normal;transform:none;font-size:1.1rem}.aan .deel b{font-size:1.7rem;white-space:nowrap}
 }
 @media (max-width:800px){
   .hero-vlak{inset:0 0 150px;clip-path:ellipse(130% 100% at 50% 0)}
@@ -351,7 +347,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .baan ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--rand);padding:0 var(--rand) 14px;gap:14px;scrollbar-color:var(--petrol) #dfe8e9;scrollbar-width:thin}
   .baan li{flex:0 0 58%;scroll-snap-align:start}.baan li.aan{flex:0 0 58%}.deel b{transform:none;font-size:1.5rem}
   .baan .route{display:none}
-  .direct{margin-top:28px}.land-groep ul{grid-template-columns:1fr 1fr;column-gap:20px}.land-groep li a{min-height:50px}
+  .deel svg{display:none}
   .zorg ul{columns:1}.zorg li{min-height:56px}
   .verhaal article>div{height:240px}
   .kolommen{grid-template-columns:1fr 1fr}.kolommen>:first-child{grid-column:1/-1}
