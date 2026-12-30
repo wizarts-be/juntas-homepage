@@ -95,10 +95,10 @@
     doel = t;
     if (!glijdt) { glijdt = true; requestAnimationFrame(glij); }
   };
-  const kaarten = $$('.baan li');
+  const kaarten = $$('.baan li'), landen = $$('.land-groep');
   let wacht;
   const open = i => {
-    kaarten.forEach((k, j) => k.classList.toggle('aan', i === j));
+    [kaarten, landen].forEach(l => l.forEach((k, j) => k.classList.toggle('aan', i === j)));
     if (rustig.matches || smal.matches || !routes.baan) return;
     const lijst = $('.baan ul').getBoundingClientRect(), vak = routes.baan.svg.getBoundingClientRect();
     wijst = true;
@@ -108,6 +108,13 @@
     k.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(wacht); wacht = setTimeout(open, 70, i); } });
     k.addEventListener('focusin', () => open(i));
   });
+  /* Mobiel: de landen volgen de kaart waar je naartoe veegt. */
+  const veeg = $('.baan ul');
+  veeg.addEventListener('scroll', () => {
+    if (!smal.matches) return;
+    const i = Math.round(veeg.scrollLeft / Math.max(1, veeg.scrollWidth - veeg.clientWidth) * (kaarten.length - 1));
+    if (kaarten[i] && !kaarten[i].classList.contains('aan')) open(i);
+  }, { passive: true });
   $('.baan ul').addEventListener('pointerleave', () => clearTimeout(wacht));
   addEventListener('scroll', () => { wijst = false; }, { passive: true });
 
