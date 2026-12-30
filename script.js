@@ -22,7 +22,7 @@
     const groep = document.createElementNS(NS, 'g');
     groep.innerHTML = `<circle r="46" fill="${svg.dataset.vlak}"/><path d="${VLIEGTUIG}" fill="#bd8266" transform="rotate(-45) scale(1.15) translate(-115 -153)"/>`;
     svg.append(lijn, groep);
-    let lengte = 0, plek = 0;
+    let lengte = 0, plek = 0, kant = 1;
     const r = {
       svg,
       teken() {
@@ -38,12 +38,19 @@
           : `path("${d}L${w + 40} ${h + 60}L${w + 40} -40Z")`;
         r.zet(plek);
       },
-      zet(t, spoor = false) {
-        plek = t;
+      get plek() { return plek; },
+      /* welke t hoort bij een horizontale plaats (pad loopt altijd van links naar rechts) */
+      bijX(x) {
+        let a = 0, b = 1;
+        for (let i = 0; i < 16; i++) { const m = (a + b) / 2; if (lijn.getPointAtLength(m * lengte).x < x) a = m; else b = m; }
+        return a;
+      },
+      zet(t, spoor = false, richting = kant) {
+        plek = t; kant = richting;
         if (!lengte) return;
         const l = t * lengte, a = lijn.getPointAtLength(Math.max(0, l - 2)), b = lijn.getPointAtLength(l + 2), m = lijn.getPointAtLength(l);
         const hoek = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
-        groep.setAttribute('transform', `translate(${m.x} ${m.y}) rotate(${hoek}) scale(${smal.matches ? .62 : 1})`);
+        groep.setAttribute('transform', `translate(${m.x} ${m.y}) rotate(${hoek}) scale(${smal.matches ? .62 : 1}) scale(${kant} 1)`);
         lijn.style.strokeDasharray = spoor ? `${l} ${lengte + 40}` : 'none';
       },
     };
@@ -73,6 +80,37 @@
       hero.zet(0, true); requestAnimationFrame(stap);
     }
   }
+  /* Werelddelen: het vliegtuig glijdt naar zijn doel en keert zich om als het terugvliegt. */
+  let doel = .14, wijst = false, glijdt = false, neus = 1;
+  const glij = () => {
+    const b = routes.baan, weg = doel - b.plek;
+    if (Math.abs(weg) > .004) neus = Math.sign(weg);
+    kantNu += (neus - kantNu) * .16;
+    b.zet(b.plek + weg * .085, false, kantNu);
+    if (Math.abs(weg) > .0005 || Math.abs(neus - kantNu) > .01) requestAnimationFrame(glij); else { kantNu = neus; b.zet(doel, false, neus); glijdt = false; }
+  };
+  let kantNu = 1;
+  const naarBaan = (t, vanKaart = false) => {
+    if (wijst && !vanKaart) return;
+    doel = t;
+    if (!glijdt) { glijdt = true; requestAnimationFrame(glij); }
+  };
+  const kaarten = $$('.baan li');
+  let wacht;
+  const open = i => {
+    kaarten.forEach((k, j) => k.classList.toggle('aan', i === j));
+    if (rustig.matches || smal.matches || !routes.baan) return;
+    const lijst = $('.baan ul').getBoundingClientRect(), vak = routes.baan.svg.getBoundingClientRect();
+    wijst = true;
+    naarBaan(routes.baan.bijX(lijst.left - vak.left + lijst.width * (i + 1.15) / (kaarten.length + 1.3)), true);
+  };
+  kaarten.forEach((k, i) => {
+    k.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(wacht); wacht = setTimeout(open, 70, i); } });
+    k.addEventListener('focusin', () => open(i));
+  });
+  $('.baan ul').addEventListener('pointerleave', () => clearTimeout(wacht));
+  addEventListener('scroll', () => { wijst = false; }, { passive: true });
+
   let bezig = false;
   const volg = () => {
     bezig = false;
@@ -83,11 +121,11 @@
     }
     if (routes.baan) {
       const b = routes.baan.svg.getBoundingClientRect();
-      if (b.height && b.top < innerHeight && b.bottom > 0) routes.baan.zet(.14 + .72 * Math.min(1, Math.max(0, (innerHeight - b.top) / (innerHeight + b.height))));
+      if (b.height && b.top < innerHeight && b.bottom > 0) naarBaan(.14 + .72 * Math.min(1, Math.max(0, (innerHeight - b.top) / (innerHeight + b.height))));
     }
   };
   addEventListener('scroll', () => { if (!bezig) { bezig = true; requestAnimationFrame(volg); } }, { passive: true });
-  routes.baan?.zet(.5);
+  routes.baan?.zet(.14);
   volg();
 
   /* Films: enkel laden en spelen als ze in beeld zijn; één knop pauzeert alles. */

@@ -188,13 +188,15 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* wereld */
 .wereld{padding-block:var(--blok);overflow:clip}
 .baan{position:relative;margin-top:0;padding-top:150px}
-.baan ul{display:grid;grid-template-columns:2.3fr repeat(4,1fr) .8fr;gap:clamp(10px,1.4vw,22px);position:relative}
-.baan li:first-child span{font-size:2.2rem}
+.baan ul{display:flex;gap:clamp(10px,1.4vw,22px);position:relative}
+.baan li{flex:1 1 0;min-width:0;transition:flex-grow .65s var(--uit)}
+.baan li.aan{flex-grow:2.3}
 .deel{display:block;position:relative;border-radius:var(--straal);overflow:hidden;height:clamp(320px,29vw,480px);color:var(--wit);text-decoration:none;background:var(--petrol)}
-.deel img{width:100%;height:100%;object-fit:cover;transition:transform 1.4s var(--uit)}
+.deel img{width:100%;height:100%;object-fit:cover}
 .deel::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgb(0 50 60/.92))}
-.deel:hover img{transform:scale(1.07)}
-.deel span{position:absolute;z-index:1;inset:auto 16px 18px;font:700 1.35rem/1.15 var(--kop)}
+.deel span{position:absolute;z-index:1;inset:auto 12px 18px 14px;color:var(--wit)}
+.deel b{display:block;font:700 clamp(1.6rem,2.9vw,2.4rem)/1.1 var(--kop);white-space:nowrap;transform:scale(.48);transform-origin:0 100%;transition:transform .65s var(--uit)}
+.aan .deel b{transform:none}
 .deel small{display:block;font:400 .86rem/1.5 var(--tekst)}
 .direct{margin-top:44px;max-width:64em}
 .direct a{color:var(--petrol);display:inline-block;padding:9px 0;margin-right:16px}
@@ -314,6 +316,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 }
 .alleen-mobiel{display:none}
 
+@media (min-width:801px) and (max-width:1180px){
+  .deel b{white-space:normal;transform:none;font-size:1.1rem}.aan .deel b{font-size:1.7rem;white-space:nowrap}
+}
 @media (max-width:800px){
   .hero-vlak{inset:0 0 150px;clip-path:ellipse(130% 100% at 50% 0)}
   .hero .binnen{min-height:0;padding-top:36px;display:block}
@@ -339,7 +344,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .paden{margin-top:36px}.paden a{grid-template-columns:88px 1fr 20px;gap:16px;font-size:1.15rem}.paden img{width:88px;height:62px}
   .baan{margin:24px calc(var(--rand)*-1) 0;padding-top:0}
   .baan ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--rand);padding:0 var(--rand) 14px;gap:14px;scrollbar-color:var(--petrol) #dfe8e9;scrollbar-width:thin}
-  .baan li{flex:0 0 58%;scroll-snap-align:start}.baan li:first-child{flex-basis:74%}
+  .baan li{flex:0 0 58%;scroll-snap-align:start}.baan li.aan{flex:0 0 58%}.deel b{transform:none;font-size:1.5rem}
   .baan .route{display:none}
   .zorg ul{columns:1}.zorg li{min-height:56px}
   .verhaal article>div{height:240px}
@@ -349,5 +354,5 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{transition-duration:.01ms!important;transition-delay:0s!important}
-  .deel:hover img,.verhaal article:hover img{transform:none}
+  .verhaal article:hover img{transform:none}
 }
