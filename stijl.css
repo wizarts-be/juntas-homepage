@@ -65,7 +65,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .menuknop{display:none}
 
 /* hero */
-.hero{position:relative;color:var(--wit);isolation:isolate}
+.hero{position:relative;z-index:5;color:var(--wit);isolation:isolate}
 .hero-vlak{position:absolute;inset:0 0 46px;background:var(--petrol);z-index:-1;clip-path:ellipse(92% 100% at 50% 0);overflow:hidden}
 .film{position:absolute;inset:0 0 0 auto;width:63%}
 .film-beeld{position:absolute;inset:0}
@@ -95,7 +95,58 @@ button,input,select,textarea{font:inherit;color:inherit}
 .veld+.veld{border-left:1px solid #e6dcd2}
 .veld label{font-weight:700;font-size:.86rem;color:var(--petrol)}
 .veld select{appearance:none;border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' fill='none' stroke='%23004f5c' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m2 2 6 6 6-6'/%3E%3C/svg%3E") no-repeat right center;padding:2px 28px 2px 0;width:100%;cursor:pointer;text-overflow:ellipsis}
-.zoek .knop{padding-inline:36px;white-space:nowrap}
+.zoek>.knop{padding-inline:36px;white-space:nowrap}
+
+/* keuzepanelen */
+.zoek{position:relative}
+.veld-naam{font-weight:700;font-size:.86rem;color:var(--petrol)}
+.veld-knop{border:0;padding:2px 28px 2px 0;text-align:left;cursor:pointer;width:100%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' fill='none' stroke='%23004f5c' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m2 2 6 6 6-6'/%3E%3C/svg%3E") no-repeat right center}
+.veld-knop::after{content:"";position:absolute;inset:0;border-radius:18px}
+.veld-knop:focus-visible{outline:0}.veld-knop:focus-visible::after{outline:3px solid var(--petrol)}
+.veld-knop:hover::after,.veld.open .veld-knop::after{background:rgb(0 79 92/.07)}
+.veld-knop span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.veld{min-width:0}.gekozen .veld-knop{font-weight:700;color:var(--petrol)}
+.keuze{position:absolute;z-index:3;top:calc(100% + 26px);display:flex;flex-direction:column;max-height:var(--ruimte,480px);background:var(--wit);border-radius:var(--straal);box-shadow:0 30px 60px -20px rgb(0 40 48/.5);overflow:hidden;animation:keuze .28s var(--uit)}
+.keuze[hidden]{display:none}
+.keuze.op{top:auto;bottom:calc(100% + 26px)}
+@keyframes keuze{from{opacity:0;transform:translateY(8px)}}
+.keuze-maand{right:0;width:max(100%,400px)}
+.veld:has(>.keuze-plaats){position:relative}
+.keuze-plaats{left:0;width:min(780px,calc(100vw - 2*var(--rand)))}
+.filter{appearance:none;margin:20px 20px 4px;min-height:52px;padding:10px 20px 10px 50px;border:1.5px solid #7d9ea4;border-radius:99px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23004f5c' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='8.500' cy='8.500' r='6.500'/%3E%3Cpath d='m13.500 13.500 5 5'/%3E%3C/svg%3E") no-repeat 18px center;flex:none}
+.filter::placeholder{color:#4d6a70}
+.filter:focus-visible{outline:3px solid var(--turquoise);outline-offset:1px;border-radius:99px;border-color:var(--petrol)}
+.keuze-lijst{overflow:auto;overscroll-behavior:contain;padding:14px 20px 20px;scrollbar-width:thin;scrollbar-color:var(--petrol) transparent}
+.zoek .keuze fieldset{display:block;background:none;border-radius:0;padding:0}
+.zoek .keuze fieldset[hidden],.optie[hidden]{display:none!important}
+.keuze fieldset+fieldset{margin-top:20px}
+.keuze legend{font:600 1.15rem/1.3 var(--kop);color:var(--petrol);padding:0 10px 6px}
+.keuze-plaats .opties{columns:3;column-gap:8px}
+.keuze-maand .opties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.zoek .keuze .optie{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 10px;border-radius:var(--straal);cursor:pointer;break-inside:avoid;font-size:.94rem;font-weight:400;color:var(--zwart);line-height:1.25}
+.zoek .keuze .optie span{all:unset}
+.zoek .keuze .optie:hover{background:var(--beige)}
+.optie input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.optie i{flex:none;width:22px;height:22px;border:1.5px solid #7d9ea4;border-radius:6px;display:grid;place-items:center;color:transparent;transition:background .15s,border-color .15s}
+.optie i svg{width:12px}
+.zoek .keuze .optie:has(:checked){font-weight:700;color:var(--petrol)}
+.optie :checked+i{background:var(--petrol);border-color:var(--petrol);color:var(--wit)}
+.optie:has(:focus-visible){outline:3px solid var(--turquoise);outline-offset:-2px}
+.keuze-maand .optie i{display:none}
+.zoek .keuze-maand .optie{justify-content:center;background:var(--beige);min-height:52px}
+.zoek .keuze-maand .optie:hover{background:#ffe2cb}
+.zoek .keuze.keuze-maand .optie:has(:checked){background:var(--petrol);color:var(--wit)}
+.niets{padding:16px 10px}.niets:empty{display:none}
+.keuze-voet{flex:none;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #e6dcd2}
+.wis{border:0;background:none;min-height:44px;padding:0 10px;font-weight:700;color:var(--petrol);text-decoration:underline;text-underline-offset:.22em;cursor:pointer}
+.wis:disabled{color:#5b7378;text-decoration:none;cursor:default}
+.keuze .klaar{min-height:46px;margin:0;grid-column:auto}
+@media (max-width:800px){
+  .veld.open{padding-bottom:0}.veld-knop::after{inset:0 0 auto;height:72px;border-radius:var(--straal)}
+  .keuze,.keuze.op{position:static;width:auto;margin:12px -12px 0;box-shadow:none;border-radius:0;border-top:1px solid #e6dcd2;max-height:min(420px,60svh)}
+  .keuze-plaats .opties{columns:2}.zoek .keuze-maand .optie{padding-inline:2px;font-size:.88rem}.filter{margin-inline:12px}.keuze-lijst{padding-inline:8px}.keuze-voet{padding-inline:12px}
+}
+@media (prefers-reduced-motion:reduce){.keuze{animation:none}}
 
 /* vertrekken */
 .vertrek{padding-block:var(--blok)}
@@ -257,7 +308,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .soorten small,.landen small{color:#c9dcdf}.landen{columns:2}
   .alleen-mobiel{display:block!important}
   .zoek{grid-template-columns:1fr 1fr;border-radius:var(--straal)}.zoek fieldset{grid-column:1/-1;margin-bottom:8px}.zoek fieldset label{flex:1}.zoek fieldset span{justify-content:center}
-  .veld{padding-block:12px}.zoek .knop{grid-column:1/-1;margin-top:8px}
+  .veld{padding-block:12px}.zoek>.knop{grid-column:1/-1;margin-top:8px}
   .hero .binnen{min-height:720px}
   .hero-tekst{width:46%}
 }

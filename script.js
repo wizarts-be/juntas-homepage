@@ -135,8 +135,65 @@
   });
   document.addEventListener('click', e => { if (!e.target.closest('.kop')) sluit(); });
 
+  /* Keuzepanelen: vervangen de standaard keuzelijsten. Zonder JavaScript blijft de <select> staan. */
+  const vink = '<svg viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.500 5 3 3 6-6.500"/></svg>';
+  const plat = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const panelen = $$('.veld select').map(sel => {
+    const veld = sel.parentElement, label = $('label', veld), leeg = sel.options[0].text, plaats = sel.id === 'loc';
+    const el = (tag, klas, html = '') => { const e = document.createElement(tag); e.className = klas; e.innerHTML = html; return e; };
+    const naam = el('span', 'veld-naam', label.textContent); naam.id = `${sel.id}-naam`;
+    const knop = el('button', 'veld-knop', '<span></span>'); knop.type = 'button';
+    const waarde = knop.firstChild; waarde.id = `${sel.id}-waarde`;
+    const paneel = el('div', `keuze ${plaats ? 'keuze-plaats' : 'keuze-maand'}`); paneel.id = `${sel.id}-keuze`; paneel.hidden = true;
+    knop.setAttribute('aria-expanded', 'false'); knop.setAttribute('aria-controls', paneel.id); knop.setAttribute('aria-labelledby', `${naam.id} ${waarde.id}`);
+    const optie = o => `<label class="optie"><input type="checkbox" name="${sel.name}" value="${o.value}"><i>${vink}</i><span>${o.text}</span></label>`;
+    const titels = { Continent: 'Werelddeel', Land: 'Land' };
+    const groepen = [...sel.querySelectorAll('optgroup')];
+    const blokken = groepen.length
+      ? groepen.map(g => `<fieldset><legend>${titels[g.label] || 'Streek of stad'}</legend><div class="opties">${[...g.children].map(optie).join('')}</div></fieldset>`).join('')
+      : `<fieldset><legend class="vh">${label.textContent}</legend><div class="opties">${[...sel.options].slice(1).map(optie).join('')}</div></fieldset>`;
+    paneel.innerHTML = (plaats ? '<input class="filter" type="search" placeholder="Zoek een land of stad" aria-label="Zoek een bestemming" autocomplete="off">' : '')
+      + `<div class="keuze-lijst">${blokken}<p class="niets" role="status"></p></div><div class="keuze-voet"><button type="button" class="wis">Wis keuze</button><button type="button" class="knop klaar">Klaar</button></div>`;
+    label.remove(); sel.remove(); veld.append(naam, knop, paneel);
+
+    const vakjes = $$('input[type=checkbox]', paneel), filter = $('.filter', paneel), wis = $('.wis', paneel);
+    const toonWaarde = () => {
+      const k = vakjes.filter(v => v.checked).map(v => v.closest('label').textContent.trim());
+      waarde.textContent = !k.length ? leeg : k.length < 3 ? k.join(', ') : `${k.length} ${plaats ? 'bestemmingen' : 'maanden'}`;
+      veld.classList.toggle('gekozen', k.length > 0); wis.disabled = !k.length;
+    };
+    const zeef = () => {
+      const q = plat(filter.value.trim()); let n = 0;
+      vakjes.forEach(v => { const weg = !plat(v.closest('label').textContent).includes(q); v.closest('label').hidden = weg; n += !weg; });
+      $$('fieldset', paneel).forEach(f => { f.hidden = !$('label:not([hidden])', f); });
+      $('.niets', paneel).textContent = n ? '' : 'Geen bestemming gevonden. Bel ons gerust, we denken graag mee.';
+    };
+    const zet = open => {
+      if (open) panelen.forEach(p => p.paneel !== paneel && p.zet(false));
+      paneel.hidden = !open; knop.setAttribute('aria-expanded', open); veld.classList.toggle('open', open);
+      if (!open) return;
+      const balk = $('.zoek').getBoundingClientRect(), kop = $('.kop').getBoundingClientRect().bottom;
+      const onder = innerHeight - balk.bottom - 28, boven = balk.top - kop - 28;
+      const op = !smal.matches && onder < 420 && boven > onder;
+      paneel.classList.toggle('op', op);
+      paneel.style.setProperty('--ruimte', smal.matches ? '340px' : `${Math.max(300, Math.min(560, op ? boven : onder))}px`);
+      if (filter && matchMedia('(hover: hover)').matches) filter.focus({ preventScroll: true });
+    };
+    knop.addEventListener('click', () => zet(paneel.hidden));
+    paneel.addEventListener('change', toonWaarde);
+    filter?.addEventListener('input', zeef);
+    filter?.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+    wis.addEventListener('click', () => { vakjes.forEach(v => { v.checked = false; }); vakjes[0].dispatchEvent(new Event('change', { bubbles: true })); (filter || vakjes[0]).focus({ preventScroll: true }); });
+    $('.klaar', paneel).addEventListener('click', () => { zet(false); knop.focus({ preventScroll: true }); });
+    veld.addEventListener('keydown', e => { if (e.key === 'Escape' && !paneel.hidden) { e.stopPropagation(); zet(false); knop.focus(); } });
+    veld.addEventListener('focusout', e => { if (e.relatedTarget && !veld.contains(e.relatedTarget)) zet(false); });
+    document.addEventListener('pointerdown', e => { if (!veld.contains(e.target)) zet(false); });
+    toonWaarde();
+    return { paneel, zet };
+  });
+
   /* Zoeken: lege velden niet meesturen, knop zegt wat hij doet. */
-  const zoek = $('.zoek'), zoekknop = $('.knop', zoek);
+  const zoek = $('.zoek'), zoekknop = $(':scope > .knop', zoek);
   zoek.addEventListener('change', () => { zoekknop.textContent = [...new FormData(zoek).values()].some(Boolean) ? 'Zoek reizen' : 'Toon alle reizen'; });
   zoek.addEventListener('submit', () => {
     const leeg = $$('select,input', zoek).filter(v => !v.value); leeg.forEach(v => v.disabled = true);
