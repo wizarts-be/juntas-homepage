@@ -1,0 +1,148 @@
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const rustig = matchMedia('(prefers-reduced-motion: reduce)');
+  const smal = matchMedia('(max-width: 800px)');
+
+  /* De Juntas-route: één pad dat de film uitsnijdt en waar het vliegtuig over vliegt.
+     Punten zijn verhoudingen (0-1), zodat de lijn op elk scherm klopt. */
+  const PADEN = {
+    hero: {
+      breed: [[.36, -.04], [.02, .2], [.44, .36], [.25, .62], [.16, .78], [.07, .88], [.03, 1.06]],
+      smal: [[-.04, .3], [.16, .04], [.34, .1], [.54, .2], [.74, .3], [.88, .2], [1.04, .08]],
+    },
+    baan: { breed: [[-.12, .3], [.08, .34], [.22, .02], [.42, .1], [.62, .18], [.8, .3], [1.12, .02]] },
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  const VLIEGTUIG = 'M137.644 175.644C139.479 173.809 139.448 170.826 137.576 169.029L127.33 159.196L135.271 135.2L130.234 130.162L117.918 150.164L107.372 140.043L108.437 133.553L103.884 129L100.542 138.542L91.0005 141.884L95.5534 146.437L102.044 145.371L112.165 155.918L92.163 168.233L97.2003 173.271L121.197 165.329L131.03 175.576C132.826 177.448 135.81 177.478 137.644 175.644Z';
+
+  function maakRoute(svg) {
+    const naam = svg.dataset.route, film = svg.parentElement.querySelector('.film-beeld');
+    const lijn = document.createElementNS(NS, 'path'); lijn.setAttribute('class', 'lijn');
+    const groep = document.createElementNS(NS, 'g');
+    groep.innerHTML = `<circle r="46" fill="${svg.dataset.vlak}"/><path d="${VLIEGTUIG}" fill="#bd8266" transform="rotate(-45) scale(1.15) translate(-115 -153)"/>`;
+    svg.append(lijn, groep);
+    let lengte = 0, plek = 0;
+    const r = {
+      svg,
+      teken() {
+        const w = svg.clientWidth, h = svg.clientHeight;
+        if (!w) return;
+        const p = (smal.matches && PADEN[naam].smal || PADEN[naam].breed).map(([x, y]) => `${(x * w).toFixed(1)} ${(y * h).toFixed(1)}`);
+        const d = `M${p[0]}C${p[1]} ${p[2]} ${p[3]}C${p[4]} ${p[5]} ${p[6]}`;
+        lijn.setAttribute('d', d);
+        lijn.style.strokeWidth = smal.matches ? 11 : 16;
+        lengte = lijn.getTotalLength();
+        if (film && naam === 'hero') film.style.clipPath = smal.matches
+          ? `path("${d}L${w + 40} ${h + 40}L-40 ${h + 40}Z")`
+          : `path("${d}L${w + 40} ${h + 60}L${w + 40} -40Z")`;
+        r.zet(plek);
+      },
+      zet(t, spoor = false) {
+        plek = t;
+        if (!lengte) return;
+        const l = t * lengte, a = lijn.getPointAtLength(Math.max(0, l - 2)), b = lijn.getPointAtLength(l + 2), m = lijn.getPointAtLength(l);
+        const hoek = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        groep.setAttribute('transform', `translate(${m.x} ${m.y}) rotate(${hoek}) scale(${smal.matches ? .62 : 1})`);
+        lijn.style.strokeDasharray = spoor ? `${l} ${lengte + 40}` : 'none';
+      },
+    };
+    r.teken();
+    new ResizeObserver(() => r.teken()).observe(svg);
+    return r;
+  }
+
+  const routes = Object.fromEntries($$('[data-route]').map(s => [s.dataset.route, maakRoute(s)]));
+
+  /* Hero: het vliegtuig trekt één keer de lijn, daarna volgt het de scroll. */
+  const hero = routes.hero, RUST = () => smal.matches ? .5 : .56;
+  let vliegt = false;
+  if (hero) {
+    if (rustig.matches || scrollY > 200) hero.zet(RUST());
+    else {
+      vliegt = true;
+      const start = performance.now(), duur = 2600;
+      const stap = nu => {
+        const t = Math.min(1, (nu - start) / duur), e = 1 - Math.pow(1 - t, 3);
+        // de lijn loopt voor het vliegtuig uit naar het einde zodra het zijn plek nadert
+        hero.zet(e * RUST(), true);
+        const lijn = $('.lijn', hero.svg), L = lijn.getTotalLength(), kop = Math.max(e * RUST(), Math.pow(t, 1.6));
+        lijn.style.strokeDasharray = `${kop * L} ${L + 40}`;
+        if (t < 1) requestAnimationFrame(stap); else { vliegt = false; hero.zet(RUST()); }
+      };
+      hero.zet(0, true); requestAnimationFrame(stap);
+    }
+  }
+  let bezig = false;
+  const volg = () => {
+    bezig = false;
+    if (rustig.matches) return;
+    if (hero && !vliegt) {
+      const h = hero.svg.getBoundingClientRect();
+      if (h.bottom > 0) hero.zet(RUST() + Math.min(1, Math.max(0, scrollY / (h.height || 1))) * (.98 - RUST()));
+    }
+    if (routes.baan) {
+      const b = routes.baan.svg.getBoundingClientRect();
+      if (b.height && b.top < innerHeight && b.bottom > 0) routes.baan.zet(.14 + .72 * Math.min(1, Math.max(0, (innerHeight - b.top) / (innerHeight + b.height))));
+    }
+  };
+  addEventListener('scroll', () => { if (!bezig) { bezig = true; requestAnimationFrame(volg); } }, { passive: true });
+  routes.baan?.zet(.5);
+  volg();
+
+  /* Films: enkel laden en spelen als ze in beeld zijn; één knop pauzeert alles. */
+  const films = $$('video[data-film]'), pauzes = $$('.pauze');
+  let stil = rustig.matches || navigator.connection?.saveData === true;
+  const inBeeld = new Set();
+  const speel = v => {
+    if (stil || !inBeeld.has(v)) return v.pause();
+    if (!v.src) v.src = v.dataset.film;
+    v.play().then(() => v.classList.add('speelt')).catch(() => {});
+  };
+  const oog = new IntersectionObserver(l => l.forEach(({ target, isIntersecting }) => {
+    inBeeld[isIntersecting ? 'add' : 'delete'](target); speel(target);
+  }), { threshold: .1 });
+  films.forEach(v => { v.muted = true; oog.observe(v); });
+  const toon = () => pauzes.forEach(k => { k.setAttribute('aria-pressed', stil); k.setAttribute('aria-label', stil ? 'Bewegende beelden afspelen' : 'Bewegende beelden pauzeren'); });
+  pauzes.forEach(k => { k.hidden = false; k.addEventListener('click', () => { stil = !stil; toon(); films.forEach(speel); }); });
+  toon();
+  if (smal.matches) $('.online').open = false;
+
+  /* Vertrekken: de foto volgt de reis die je aanwijst. */
+  const reizen = $$('.reis'), fotos = $$('.kijk img');
+  const kies = i => {
+    if (reizen[i].classList.contains('aan')) return;
+    const oud = fotos.find(f => f.classList.contains('aan'));
+    fotos.forEach(f => f.classList.remove('vorig', 'aan'));
+    oud?.classList.add('vorig');
+    fotos[i].classList.add('aan');
+    reizen.forEach((r, j) => r.classList.toggle('aan', i === j));
+  };
+  reizen.forEach((r, i) => { r.addEventListener('pointerenter', () => kies(i)); r.addEventListener('focusin', () => kies(i)); });
+
+  /* Menu */
+  const nav = $('.nav'), menuknop = $('.menuknop'), knoppen = $$('.nav button[aria-controls]');
+  const sluit = behalve => knoppen.forEach(k => { if (k !== behalve) { k.setAttribute('aria-expanded', 'false'); document.getElementById(k.getAttribute('aria-controls')).hidden = true; } });
+  knoppen.forEach(k => k.addEventListener('click', () => {
+    const open = k.getAttribute('aria-expanded') !== 'true';
+    sluit(k); k.setAttribute('aria-expanded', open); document.getElementById(k.getAttribute('aria-controls')).hidden = !open;
+  }));
+  menuknop.addEventListener('click', () => { const o = nav.classList.toggle('open'); menuknop.setAttribute('aria-expanded', o); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = knoppen.find(k => k.getAttribute('aria-expanded') === 'true');
+    if (open) { sluit(); open.focus(); } else if (nav.classList.contains('open')) { menuknop.click(); menuknop.focus(); }
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.kop')) sluit(); });
+
+  /* Zoeken: lege velden niet meesturen, knop zegt wat hij doet. */
+  const zoek = $('.zoek'), zoekknop = $('.knop', zoek);
+  zoek.addEventListener('change', () => { zoekknop.textContent = [...new FormData(zoek).values()].some(Boolean) ? 'Zoek reizen' : 'Toon alle reizen'; });
+  zoek.addEventListener('submit', () => {
+    const leeg = $$('select,input', zoek).filter(v => !v.value); leeg.forEach(v => v.disabled = true);
+    setTimeout(() => leeg.forEach(v => v.disabled = false));
+  });
+
+  /* Ontwerpversie: formulieren versturen niets. */
+  $$('form[data-demo]').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); $('.melding', f).textContent = 'Dit is een ontwerpversie, er is niets verstuurd.'; }));
+})();
