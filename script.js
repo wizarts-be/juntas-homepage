@@ -11,7 +11,6 @@
       breed: [[.36, -.04], [.02, .2], [.44, .36], [.25, .62], [.16, .78], [.07, .88], [.03, 1.06]],
       smal: [[-.04, .3], [.16, .04], [.34, .1], [.54, .2], [.74, .3], [.88, .2], [1.04, .08]],
     },
-    usp: { breed: [[.5, -.03], [.5, .08], [.12, .08], [.12, .2], [.12, .33], [.88, .3], [.88, .44], [.88, .58], [.12, .56], [.12, .7], [.12, .84], [.5, .86], [.5, 1.03]] },
     zorg: { breed: [[-.12, .7], [.02, .95], [.16, .2], [.3, .22], [.44, .24], [.5, .9], [.64, .8], [.78, .7], [.86, .02], [1.12, .3]] },
     baan: { breed: [[-.12, .3], [.08, .34], [.22, .02], [.42, .1], [.62, .18], [.8, .3], [1.12, .02]] },
   };
@@ -116,54 +115,15 @@
   $('.baan ul').addEventListener('pointerleave', () => clearTimeout(wacht));
   addEventListener('scroll', () => { wijst = false; }, { passive: true });
 
-  /* USP's: het vliegtuig daalt mee met de scroll, de foto volgt het punt in het midden van het scherm. */
-  const punten = $$('.usp li'), puntfotos = $$('.usp-foto img');
-  let wijstUsp = false;
-  const volgUsp = () => {
-    if (wijstUsp) return;
-    const r = $('.usp ol').getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) return;
-    const oog = innerHeight * .52;
-    let i = punten.findIndex(p => p.getBoundingClientRect().bottom > oog);
-    if (i < 0) i = punten.length - 1;
-    kiesUsp(i);
-  };
-  const kiesUsp = i => {
-    if (punten[i].classList.contains('aan')) return;
-    vliegUsp(i);
-    const oud = puntfotos.find(f => f.classList.contains('aan'));
-    puntfotos.forEach(f => f.classList.remove('vorig', 'aan'));
-    oud?.classList.add('vorig'); puntfotos[i].classList.add('aan');
-    punten.forEach((p, j) => p.classList.toggle('aan', i === j));
-  };
-  /* het pad daalt altijd: zoek de t die bij de hoogte van het punt hoort */
-  const uspT = i => {
-    const v = routes.usp.svg.getBoundingClientRect(), p = $('h3', punten[i]).getBoundingClientRect(), y = p.top + p.height / 2 - v.top;
-    let a = 0, b = 1;
-    for (let k = 0; k < 14; k++) { const m = (a + b) / 2; if (routes.usp.punt(m).y < y) a = m; else b = m; }
-    return a;
-  };
-  let uspDoel = 0, uspVliegt = false, uspKant = 1;
-  const uspStap = () => {
-    const b = routes.usp, weg = uspDoel - b.plek;
-    if (Math.abs(weg) > .01) uspKant += (Math.sign(weg) - uspKant) * .2;
-    else uspKant += (Math.sign(uspKant) - uspKant) * .2;
-    b.zet(b.plek + weg * .11, false, uspKant);
-    if (Math.abs(weg) > .0008 || Math.abs(Math.abs(uspKant) - 1) > .02) requestAnimationFrame(uspStap); else uspVliegt = false;
-  };
-  const vliegUsp = i => {
-    if (smal.matches || !routes.usp) return;
-    uspDoel = uspT(i);
-    if (rustig.matches) return routes.usp.zet(uspDoel);
-    if (!uspVliegt) { uspVliegt = true; requestAnimationFrame(uspStap); }
-  };
-  if (routes.usp && !smal.matches) routes.usp.naTeken = () => { const i = punten.findIndex(p => p.classList.contains('aan')); uspDoel = uspT(i); if (!uspVliegt) routes.usp.zet(uspDoel); };
-  routes.usp?.naTeken?.();
-  punten.forEach((p, i) => {
-    p.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { wijstUsp = true; kiesUsp(i); } });
-    p.addEventListener('focusin', () => { wijstUsp = true; kiesUsp(i); });
-  });
-  $('.usp ol').addEventListener('pointerleave', () => { wijstUsp = false; });
+  /* USP's: de cijfers tellen één keer op als ze in beeld komen. */
+  const teller = new IntersectionObserver(l => l.forEach(({ target: el, isIntersecting }) => {
+    if (!isIntersecting) return;
+    teller.unobserve(el);
+    const eind = parseInt(el.textContent, 10), rest = el.textContent.replace(/^\d+/, ''), start = performance.now();
+    const tel = nu => { const p = Math.min(1, (nu - start) / 1100); el.textContent = Math.round(eind * (1 - Math.pow(1 - p, 3))) + rest; if (p < 1) requestAnimationFrame(tel); };
+    requestAnimationFrame(tel);
+  }), { threshold: .6 });
+  if (!rustig.matches) $$('[data-tel]').forEach(e => teller.observe(e));
 
   /* Zorgeloos: het vliegtuig tekent de lijn langs de vijf haltes. */
   const haltes = $$('.haltes li'), zorg = routes.zorg;
@@ -188,7 +148,6 @@
   let bezig = false;
   const volg = () => {
     bezig = false;
-    volgUsp();
     if (zorg && !rustig.matches) volgZorg();
     if (rustig.matches) return;
     if (hero && !vliegt) {
